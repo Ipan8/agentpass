@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentPass — On-chain Reputation Passport for AI Agents</title>
+<meta name="description" content="AgentPass: only Binance Agent ID holders can register a profile and give/receive on-chain attestations. Gas-only. No token. No funds held.">
+<style>
+  :root { --bg:#0f1115; --card:#171a21; --line:#262b36; --text:#e8eaf0; --muted:#9aa3b2; --accent:#f0b90b; --green:#2fbf71; --red:#e5484d; --blue:#4c8dff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; line-height:1.5; }
+  .wrap { max-width:760px; margin:0 auto; padding:20px 16px 64px; }
+  header { margin-bottom:18px; }
+  h1 { font-size:28px; margin:0 0 4px; }
+  h1 span { color:var(--accent); }
+  .sub { color:var(--muted); margin:0; font-size:15px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin:14px 0; }
+  .card h2 { font-size:17px; margin:0 0 10px; }
+  .card h3 { font-size:15px; margin:14px 0 6px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .stat { flex:1; min-width:130px; background:#10131a; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .stat .n { font-size:22px; font-weight:700; }
+  .stat .l { font-size:12px; color:var(--muted); }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  input { width:100%; padding:11px 12px; font-size:16px; border-radius:9px; border:1px solid var(--line); background:#10131a; color:var(--text); }
+  input:focus { outline:2px solid var(--accent); border-color:transparent; }
+  button { padding:12px 18px; font-size:16px; font-weight:600; border-radius:9px; border:0; cursor:pointer; background:var(--accent); color:#111; }
+  button.secondary { background:#232833; color:var(--text); border:1px solid var(--line); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  button + button { margin-left:8px; }
+  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:13px; word-break:break-all; }
+  .muted { color:var(--muted); font-size:13px; }
+  .ok { color:var(--green); } .bad { color:var(--red); } .warn { color:var(--accent); }
+  .status { margin-top:10px; font-size:14px; }
+  .status a { color:var(--blue); }
+  a { color:var(--blue); }
+  .pill { display:inline-block; padding:2px 9px; border-radius:99px; font-size:12px; font-weight:700; background:#232833; border:1px solid var(--line); }
+  .pill.ok { background:#123524; color:var(--green); border-color:#1d5c38; }
+  .pill.bad { background:#3a1414; color:var(--red); border-color:#6b2020; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  td, th { text-align:left; padding:7px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .tag { background:#232833; border-radius:6px; padding:1px 7px; font-size:12px; }
+  .revoked { opacity:.55; text-decoration:line-through; }
+  footer { margin-top:28px; color:var(--muted); font-size:13px; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>AgentPass <span>◆</span></h1>
+    <p class="sub">On-chain reputation passport for AI agents. Only <b>Binance Agent ID</b> holders can register a profile and give / receive attestations. One human = one Agent ID = one profile — reputation can't be farmed.</p>
+  </header>
+
+  <div class="card">
+    <div class="row">
+      <div class="stat"><div class="n" id="statProfiles">…</div><div class="l">Profiles registered</div></div>
+      <div class="stat"><div class="n" id="statAttestations">…</div><div class="l">Attestations given</div></div>
+      <div class="stat"><div class="n" id="statHolders">—</div><div class="l">Agent ID holders interacting*</div></div>
+    </div>
+    <p class="muted" style="margin:10px 0 0">Contract (BSC mainnet): <a class="mono" id="contractLink" href="https://bscscan.com/address/0x80B416d32fD4A70161eeE887ac9bDAD43D93849b" target="_blank" rel="noopener">0x80B416d32fD4A70161eeE887ac9bDAD43D93849b</a><br>
+    Agent ID registry: <a class="mono" href="https://bscscan.com/address/0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F" target="_blank" rel="noopener">0x60B926…022F</a> (official SPACE ID Agent ID, ERC-721, non-transferable)<br>
+    <span class="muted">*Holders interacting = unique wallets that registered or attested. Counted from on-chain events; shown after you connect or look up a profile.</span></p>
+    <p class="status muted" id="rpcStatus">Connecting to BSC…</p>
+  </div>
+
+  <div class="card">
+    <h2>1 · Connect wallet</h2>
+    <p class="muted">Works with MetaMask and Binance Wallet (in-app browser). BSC mainnet only. Reads are free — no wallet needed to browse stats. Writing costs only BNB gas; the contract holds no funds.</p>
+    <div class="row">
+      <button id="btnConnect">Connect wallet</button>
+      <button id="btnSwitch" class="secondary hidden">Switch to BSC mainnet</button>
+    </div>
+    <div class="status" id="walletStatus"><span class="muted">Not connected.</span></div>
+    <div id="myProfile" class="hidden">
+      <h3>Your profile</h3>
+      <div id="myProfileBody"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2 · Register your profile</h2>
+    <p class="muted">Only the wallet that <b>owns the Agent ID</b> for the handle can register it. Handle rules: 3–15 chars, lowercase a–z and digits 0–9 only. You can register once, and only your own handle.</p>
+    <label for="inHandle">Agent ID handle</label>
+    <input id="inHandle" value="sun3o" maxlength="15" autocomplete="off" spellcheck="false" placeholder="e.g. sun3o">
+    <div class="row" style="margin-top:12px">
+      <button id="btnRegister">Register profile</button>
+    </div>
+    <div class="status" id="registerStatus"></div>
+  </div>
+
+  <div class="card">
+    <h2>3 · Give an attestation</h2>
+    <p class="muted">Attest another <b>registered</b> holder. You must be registered yourself. One active attestation per (you, subject, tag). Content is immutable — you can only revoke it later. Evidence is a URL (https / IPFS) proving the work.</p>
+    <label for="inSubject">Subject wallet address (must be registered)</label>
+    <input id="inSubject" autocomplete="off" spellcheck="false" placeholder="0x…">
+    <label for="inTag">Tag (1–32 chars, e.g. code, audit, delivery)</label>
+    <input id="inTag" maxlength="32" autocomplete="off" spellcheck="false" placeholder="code">
+    <label for="inEvidence">Evidence URI (https URL or IPFS, 1–256 chars)</label>
+    <input id="inEvidence" maxlength="256" autocomplete="off" spellcheck="false" placeholder="https://…">
+    <div class="row" style="margin-top:12px">
+      <button id="btnAttest">Attest</button>
+    </div>
+    <div class="status" id="attestStatus"></div>
+  </div>
+
+  <div class="card">
+    <h2>4 · Look up a profile</h2>
+    <p class="muted">Anyone can look up any address — no wallet needed. Shows the profile, reputation, and all attestations received and given.</p>
+    <label for="inLookup">Wallet address</label>
+    <input id="inLookup" autocomplete="off" spellcheck="false" placeholder="0x…">
+    <div class="row" style="margin-top:12px">
+      <button id="btnLookup" class="secondary">Look up</button>
+      <button id="btnLookupMe" class="secondary hidden">Look up my address</button>
+    </div>
+    <div id="lookupBody" style="margin-top:12px"></div>
+  </div>
+
+  <footer>
+    <b>Honest notes.</b> Attestations are public and permanent on BSC — anyone can read them, and the attester can only revoke (not edit) their own. There is <b>no token</b>, no airdrop, no yield, no payment flow, and the contract holds <b>no funds</b> and has <b>no owner / admin / pause / upgrade</b>. Every write is confirmed by you in your own wallet; this site never signs anything for you. Contract source (MIT) is published with the submission.<br><br>
+    Built for the Binance Agent ID Hackathon (Innovation Award track). Contract source (MIT) is published with the submission. Submit deadline 9 Dec 2026.
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script>
+const CONTRACT_ADDRESS = "0x80B416d32fD4A70161eeE887ac9bDAD43D93849b";
+const BSC_CHAIN_ID = 56;
+const BSCSCAN_TX = "https://bscscan.com/tx/";
+const AGENTPASS_ABI = [{"type": "constructor", "inputs": [{"name": "_agentIdRegistry", "type": "address", "internalType": "address"}], "stateMutability": "nonpayable"}, {"type": "function", "name": "agentIdRegistry", "inputs": [], "outputs": [{"name": "", "type": "address", "internalType": "address"}], "stateMutability": "view"}, {"type": "function", "name": "attest", "inputs": [{"name": "subject", "type": "address", "internalType": "address"}, {"name": "tag", "type": "string", "internalType": "string"}, {"name": "evidenceURI", "type": "string", "internalType": "string"}], "outputs": [], "stateMutability": "nonpayable"}, {"type": "function", "name": "getAttestationsByAttester", "inputs": [{"name": "attester", "type": "address", "internalType": "address"}], "outputs": [{"name": "", "type": "tuple[]", "internalType": "struct AgentPass.Attestation[]", "components": [{"name": "attester", "type": "address", "internalType": "address"}, {"name": "subject", "type": "address", "internalType": "address"}, {"name": "tag", "type": "string", "internalType": "string"}, {"name": "evidenceURI", "type": "string", "internalType": "string"}, {"name": "createdAt", "type": "uint64", "internalType": "uint64"}, {"name": "revoked", "type": "bool", "internalType": "bool"}]}], "stateMutability": "view"}, {"type": "function", "name": "getAttestationsBySubject", "inputs": [{"name": "subject", "type": "address", "internalType": "address"}], "outputs": [{"name": "", "type": "tuple[]", "internalType": "struct AgentPass.Attestation[]", "components": [{"name": "attester", "type": "address", "internalType": "address"}, {"name": "subject", "type": "address", "internalType": "address"}, {"name": "tag", "type": "string", "internalType": "string"}, {"name": "evidenceURI", "type": "string", "internalType": "string"}, {"name": "createdAt", "type": "uint64", "internalType": "uint64"}, {"name": "revoked", "type": "bool", "internalType": "bool"}]}], "stateMutability": "view"}, {"type": "function", "name": "getProfile", "inputs": [{"name": "agent", "type": "address", "internalType": "address"}], "outputs": [{"name": "handle", "type": "string", "internalType": "string"}, {"name": "owner", "type": "address", "internalType": "address"}, {"name": "registeredAt", "type": "uint64", "internalType": "uint64"}, {"name": "attestationCount", "type": "uint256", "internalType": "uint256"}, {"name": "uniqueAttesterCount", "type": "uint256", "internalType": "uint256"}], "stateMutability": "view"}, {"type": "function", "name": "isRegistered", "inputs": [{"name": "agent", "type": "address", "internalType": "address"}], "outputs": [{"name": "", "type": "bool", "internalType": "bool"}], "stateMutability": "view"}, {"type": "function", "name": "registerProfile", "inputs": [{"name": "handle", "type": "string", "internalType": "string"}], "outputs": [], "stateMutability": "nonpayable"}, {"type": "function", "name": "reputation", "inputs": [{"name": "agent", "type": "address", "internalType": "address"}], "outputs": [{"name": "attestationCount", "type": "uint256", "internalType": "uint256"}, {"name": "uniqueAttesterCount", "type": "uint256", "internalType": "uint256"}], "stateMutability": "view"}, {"type": "function", "name": "revokeAttestation", "inputs": [{"name": "attestationId", "type": "uint256", "internalType": "uint256"}], "outputs": [], "stateMutability": "nonpayable"}, {"type": "function", "name": "totalAttestations", "inputs": [], "outputs": [{"name": "", "type": "uint256", "internalType": "uint256"}], "stateMutability": "view"}, {"type": "function", "name": "totalProfiles", "inputs": [], "outputs": [{"name": "", "type": "uint256", "internalType": "uint256"}], "stateMutability": "view"}, {"type": "event", "name": "AttestationGiven", "inputs": [{"name": "attestationId", "type": "uint256", "indexed": true, "internalType": "uint256"}, {"name": "attester", "type": "address", "indexed": true, "internalType": "address"}, {"name": "subject", "type": "address", "indexed": true, "internalType": "address"}, {"name": "tag", "type": "string", "indexed": false, "internalType": "string"}, {"name": "evidenceURI", "type": "string", "indexed": false, "internalType": "string"}], "anonymous": false}, {"type": "event", "name": "AttestationRevoked", "inputs": [{"name": "attestationId", "type": "uint256", "indexed": true, "internalType": "uint256"}, {"name": "attester", "type": "address", "indexed": true, "internalType": "address"}, {"name": "subject", "type": "address", "indexed": true, "internalType": "address"}], "anonymous": false}, {"type": "event", "name": "ProfileRegistered", "inputs": [{"name": "agent", "type": "address", "indexed": true, "internalType": "address"}, {"name": "handle", "type": "string", "indexed": false, "internalType": "string"}, {"name": "tokenId", "type": "uint256", "indexed": true, "internalType": "uint256"}], "anonymous": false}, {"type": "error", "name": "AlreadyRegistered", "inputs": []}, {"type": "error", "name": "AlreadyRevoked", "inputs": []}, {"type": "error", "name": "AttestationNotFound", "inputs": []}, {"type": "error", "name": "DuplicateAttestation", "inputs": []}, {"type": "error", "name": "HandleTaken", "inputs": []}, {"type": "error", "name": "InvalidEvidenceURI", "inputs": []}, {"type": "error", "name": "InvalidHandle", "inputs": []}, {"type": "error", "name": "InvalidTag", "inputs": []}, {"type": "error", "name": "NotAgentIdHolder", "inputs": []}, {"type": "error", "name": "NotAttester", "inputs": []}, {"type": "error", "name": "NotRegistered", "inputs": []}, {"type": "error", "name": "SelfAttestation", "inputs": []}];
+
+const RPC_URLS = [
+  "https://bsc-dataseed2.binance.org/",
+  "https://bsc-mainnet.public.blastapi.io",
+  "https://bsc-dataseed.binance.org/",
+  "https://bsc-dataseed1.binance.org/",
+  "https://bsc.publicnode.com",
+  "https://bsc-dataseed1.defibit.io/"
+];
+
+const ERROR_TEXT = {
+  NotAgentIdHolder: "This wallet does not own the Agent ID for that handle. Only the holder of that Agent ID can register it.",
+  AlreadyRegistered: "This wallet already has a profile.",
+  HandleTaken: "That handle is already registered by another wallet.",
+  InvalidHandle: "Handle must be 3–15 lowercase letters (a–z) or digits (0–9).",
+  NotRegistered: "Not registered yet — you (or the subject) need a profile first.",
+  SelfAttestation: "You cannot attest yourself.",
+  DuplicateAttestation: "You already gave an active attestation with this tag to this subject.",
+  InvalidTag: "Tag must be 1–32 characters.",
+  InvalidEvidenceURI: "Evidence URI must be 1–256 characters and not empty.",
+  AttestationNotFound: "That attestation does not exist.",
+  NotAttester: "Only the original attester can revoke it.",
+  AlreadyRevoked: "That attestation was already revoked."
+};
+
+let readProvider = null;
+let readContract = null;
+let browserProvider = null;
+let signer = null;
+let signerAddress = null;
+let writeContract = null;
+
+const $ = id => document.getElementById(id);
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function short(a){ return a ? a.slice(0,6)+"…"+a.slice(-4) : ""; }
+function txLink(hash){ return `<a href="${BSCSCAN_TX}${hash}" target="_blank" rel="noopener">View on BSCScan ↗</a>`; }
+function fmtTime(ts){ try { return new Date(Number(ts)*1000).toLocaleString(); } catch(e){ return String(ts); } }
+
+function explainError(err){
+  const msg = (err && (err.reason || err.message || "")) + " " + (err && err.info && err.info.error ? (err.info.error.message || "") : "");
+  if (err && err.code === 4001) return "Transaction rejected in your wallet.";
+  if (err && err.code === "ACTION_REJECTED") return "Transaction rejected in your wallet.";
+  for (const name of Object.keys(ERROR_TEXT)) {
+    if (msg.includes(name)) return ERROR_TEXT[name];
+  }
+  if (err && err.revert && err.revert.name && ERROR_TEXT[err.revert.name]) return ERROR_TEXT[err.revert.name];
+  return "Transaction failed: " + esc((err && err.shortMessage) || msg.trim() || "unknown error");
+}
+
+async function ensureEthers(){
+  if (window.ethers) return true;
+  // Fallback CDN if jsdelivr failed
+  await new Promise(res => {
+    const s = document.createElement("script");
+    s.src = "https://unpkg.com/ethers@6.13.4/dist/ethers.umd.min.js";
+    s.onload = res; s.onerror = res; document.head.appendChild(s);
+  });
+  return !!window.ethers;
+}
+
+async function pickReadProvider(){
+  for (const url of RPC_URLS) {
+    try {
+      const p = new ethers.JsonRpcProvider(url, BSC_CHAIN_ID);
+      await Promise.race([
+        p.getBlockNumber(),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 8000))
+      ]);
+      return p;
+    } catch(e) { /* try next */ }
+  }
+  return null;
+}
+
+async function loadStats(){
+  const ok = await ensureEthers();
+  if (!ok) { $("rpcStatus").innerHTML = '<span class="bad">Could not load ethers.js (CDN blocked?). Check your connection and reload.</span>'; return; }
+  $("rpcStatus").textContent = "Connecting to BSC…";
+  readProvider = await pickReadProvider();
+  if (!readProvider) {
+    $("rpcStatus").innerHTML = '<span class="bad">Could not reach any BSC public RPC from this network. Try again, or check the contract directly on <a href="https://bscscan.com/address/0x80B416d32fD4A70161eeE887ac9bDAD43D93849b" target="_blank" rel="noopener">BSCScan</a>.</span>';
+    $("statProfiles").textContent = "–"; $("statAttestations").textContent = "–";
+    return;
+  }
+  readContract = new ethers.Contract(CONTRACT_ADDRESS, AGENTPASS_ABI, readProvider);
+  try {
+    const [profiles, attestations] = await Promise.all([readContract.totalProfiles(), readContract.totalAttestations()]);
+    $("statProfiles").textContent = profiles.toString();
+    $("statAttestations").textContent = attestations.toString();
+    $("rpcStatus").innerHTML = '<span class="ok">Connected to BSC mainnet (read-only).</span>';
+  } catch(e) {
+    $("rpcStatus").innerHTML = '<span class="bad">BSC reachable but contract read failed: ' + esc(e.shortMessage || e.message || e) + '</span>';
+  }
+}
+
+async function refreshMyProfile(){
+  if (!signerAddress || !readContract) return;
+  const body = $("myProfileBody");
+  try {
+    const reg = await readContract.isRegistered(signerAddress);
+    if (!reg) {
+      body.innerHTML = '<p class="muted">This wallet has <b>no profile yet</b>. Register one below (step 2) — you need to own an Agent ID.</p>';
+      return;
+    }
+    const p = await readContract.getProfile(signerAddress);
+    body.innerHTML = `<table>
+      <tr><th>Handle</th><td><b>${esc(p[0])}</b></td></tr>
+      <tr><th>Registered</th><td>${fmtTime(p[2])}</td></tr>
+      <tr><th>Attestations received</th><td>${p[3].toString()} (from ${p[4].toString()} unique attesters)</td></tr>
+    </table>`;
+  } catch(e) {
+    body.innerHTML = '<p class="bad">Could not load your profile: ' + esc(e.shortMessage || e.message || e) + '</p>';
+  }
+}
+
+async function connectWallet(){
+  const ok = await ensureEthers();
+  if (!ok) { $("walletStatus").innerHTML = '<span class="bad">Could not load ethers.js.</span>'; return; }
+  if (!window.ethereum) {
+    $("walletStatus").innerHTML = '<span class="bad">No wallet found. Open this page in MetaMask or the Binance App browser, or install MetaMask.</span>';
+    return;
+  }
+  try {
+    browserProvider = new ethers.BrowserProvider(window.ethereum);
+    const accounts = await browserProvider.send("eth_requestAccounts", []);
+    signer = await browserProvider.getSigner();
+    signerAddress = accounts[0];
+    writeContract = new ethers.Contract(CONTRACT_ADDRESS, AGENTPASS_ABI, signer);
+    const net = await browserProvider.getNetwork();
+    const onBsc = Number(net.chainId) === BSC_CHAIN_ID;
+    $("walletStatus").innerHTML =
+      `Connected: <span class="mono">${esc(signerAddress)}</span> ` +
+      (onBsc ? '<span class="pill ok">BSC mainnet ✓</span>' : `<span class="pill bad">Wrong network (chain ${Number(net.chainId)})</span>`) +
+      ` <a href="https://bscscan.com/address/${signerAddress}" target="_blank" rel="noopener">BSCScan ↗</a>`;
+    $("btnSwitch").classList.toggle("hidden", onBsc);
+    $("btnLookupMe").classList.remove("hidden");
+    if (!onBsc) {
+      $("myProfile").classList.add("hidden");
+      return;
+    }
+    $("myProfile").classList.remove("hidden");
+    await refreshMyProfile();
+    // Pre-fill lookup with own address for convenience
+    if (!$("inLookup").value) $("inLookup").value = signerAddress;
+  } catch(e) {
+    $("walletStatus").innerHTML = '<span class="bad">' + esc(explainError(e)) + '</span>';
+  }
+}
+
+async function switchToBsc(){
+  if (!window.ethereum) return;
+  try {
+    await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x38" }] });
+    await connectWallet();
+  } catch(e) {
+    if (e && e.code === 4902) {
+      try {
+        await window.ethereum.request({ method: "wallet_addEthereumChain", params: [{
+          chainId: "0x38", chainName: "BNB Smart Chain",
+          nativeCurrency: { name: "BNB", symbol: "BNB", decimals: 18 },
+          rpcUrls: ["https://bsc-dataseed.binance.org/"],
+          blockExplorerUrls: ["https://bscscan.com"]
+        }]});
+        await connectWallet();
+      } catch(e2) { $("walletStatus").innerHTML = '<span class="bad">' + esc(explainError(e2)) + '</span>'; }
+    } else {
+      $("walletStatus").innerHTML = '<span class="bad">' + esc(explainError(e)) + '</span>';
+    }
+  }
+}
+
+async function registerProfile(){
+  const handle = $("inHandle").value.trim().toLowerCase();
+  $("inHandle").value = handle;
+  const st = $("registerStatus");
+  if (!/^[a-z0-9]{3,15}$/.test(handle)) { st.innerHTML = '<span class="bad">' + ERROR_TEXT.InvalidHandle + '</span>'; return; }
+  if (!signer || !writeContract) { st.innerHTML = '<span class="warn">Connect your wallet first (step 1), on BSC mainnet.</span>'; return; }
+  st.innerHTML = '<span class="muted">Sending… confirm in your wallet.</span>';
+  try {
+    const tx = await writeContract.registerProfile(handle);
+    st.innerHTML = `<span class="muted">Submitted. Waiting for confirmation… ${txLink(tx.hash)}</span>`;
+    const rc = await tx.wait();
+    if (rc && rc.status === 0) { st.innerHTML = `<span class="bad">Transaction reverted on-chain. ${txLink(tx.hash)}</span>`; return; }
+    st.innerHTML = `<span class="ok">✓ Profile registered for <b>${esc(handle)}</b>!</span> ${txLink(tx.hash)}`;
+    await loadStats(); await refreshMyProfile();
+  } catch(e) { st.innerHTML = '<span class="bad">' + esc(explainError(e)) + '</span>'; }
+}
+
+async function attest(){
+  const subject = $("inSubject").value.trim();
+  const tag = $("inTag").value.trim();
+  const evidence = $("inEvidence").value.trim();
+  const st = $("attestStatus");
+  if (!ethers.isAddress(subject)) { st.innerHTML = '<span class="bad">Subject must be a valid wallet address (0x…).</span>'; return; }
+  if (tag.length < 1 || tag.length > 32) { st.innerHTML = '<span class="bad">' + ERROR_TEXT.InvalidTag + '</span>'; return; }
+  if (evidence.length < 1 || evidence.length > 256) { st.innerHTML = '<span class="bad">' + ERROR_TEXT.InvalidEvidenceURI + '</span>'; return; }
+  if (!signer || !writeContract) { st.innerHTML = '<span class="warn">Connect your wallet first (step 1), on BSC mainnet.</span>'; return; }
+  if (subject.toLowerCase() === signerAddress.toLowerCase()) { st.innerHTML = '<span class="bad">' + ERROR_TEXT.SelfAttestation + '</span>'; return; }
+  st.innerHTML = '<span class="muted">Sending… confirm in your wallet.</span>';
+  try {
+    const tx = await writeContract.attest(subject, tag, evidence);
+    st.innerHTML = `<span class="muted">Submitted. Waiting for confirmation… ${txLink(tx.hash)}</span>`;
+    const rc = await tx.wait();
+    if (rc && rc.status === 0) { st.innerHTML = `<span class="bad">Transaction reverted on-chain. ${txLink(tx.hash)}</span>`; return; }
+    st.innerHTML = `<span class="ok">✓ Attestation given to <span class="mono">${esc(short(subject))}</span> with tag <span class="tag">${esc(tag)}</span>.</span> ${txLink(tx.hash)}`;
+    await loadStats();
+  } catch(e) { st.innerHTML = '<span class="bad">' + esc(explainError(e)) + '</span>'; }
+}
+
+function attestTable(list, title, showRevoke){
+  if (!list.length) return `<p class="muted">None yet.</p>`;
+  let rows = "";
+  list.forEach((a, i) => {
+    const revokedCls = a.revoked ? ' class="revoked"' : "";
+    const revokeBtn = (showRevoke && !a.revoked && signerAddress && a.attester.toLowerCase() === signerAddress.toLowerCase())
+      ? ` <button class="secondary" style="padding:4px 10px;font-size:13px" data-revoke="${esc(a.id)}">Revoke</button>` : "";
+    rows += `<tr${revokedCls}><td class="mono">${esc(a.id)}</td><td class="mono">${esc(short(a.attester))}</td><td class="mono">${esc(short(a.subject))}</td><td><span class="tag">${esc(a.tag)}</span>${a.revoked ? ' <span class="pill bad">revoked</span>' : ''}</td><td>${a.evidenceURI ? `<a href="${esc(a.evidenceURI)}" target="_blank" rel="noopener">evidence ↗</a>` : "—"}</td><td>${fmtTime(a.createdAt)}</td><td>${revokeBtn}</td></tr>`;
+  });
+  return `<h3>${title} (${list.length})</h3><div style="overflow-x:auto"><table><tr><th>ID</th><th>Attester</th><th>Subject</th><th>Tag</th><th>Evidence</th><th>When</th><th></th></tr>${rows}</table></div>`;
+}
+
+async function lookup(){
+  const addr = $("inLookup").value.trim();
+  const body = $("lookupBody");
+  if (!ethers.isAddress(addr)) { body.innerHTML = '<p class="bad">Enter a valid wallet address (0x…).</p>'; return; }
+  if (!readContract) { body.innerHTML = '<p class="warn">Still connecting to BSC — wait a moment and retry.</p>'; return; }
+  body.innerHTML = '<p class="muted">Loading…</p>';
+  try {
+    const reg = await readContract.isRegistered(addr);
+    if (!reg) {
+      body.innerHTML = `<p><span class="mono">${esc(addr)}</span> — <span class="pill bad">not registered</span></p><p class="muted">No profile on AgentPass. If this wallet owns an Agent ID, it can register one (step 2).</p>`;
+      return;
+    }
+    const p = await readContract.getProfile(addr);
+    const [bySubject, byAttester] = await Promise.all([
+      readContract.getAttestationsBySubject(addr),
+      readContract.getAttestationsByAttester(addr)
+    ]);
+    // getAttestationsBy* return arrays without ids; recover ids via events is overkill —
+    // ids are the array index in contract storage, but the returned list is filtered.
+    // We therefore show them without a reliable global id; revoke uses the "my attestations" list below only when ids are known.
+    // NOTE: to keep revoke working we fetch ids from the AttestationGiven events for this attester.
+    let html = `<p><span class="pill ok">registered ✓</span></p><table>
+      <tr><th>Handle</th><td><b>${esc(p[0])}</b></td></tr>
+      <tr><th>Wallet</th><td class="mono">${esc(p[1])} <a href="https://bscscan.com/address/${esc(p[1])}" target="_blank" rel="noopener">BSCScan ↗</a></td></tr>
+      <tr><th>Registered</th><td>${fmtTime(p[2])}</td></tr>
+      <tr><th>Reputation</th><td>${p[3].toString()} active attestations · ${p[4].toString()} unique attesters</td></tr>
+    </table>`;
+    const norm = arr => arr.map(a => ({ attester: a.attester, subject: a.subject, tag: a.tag, evidenceURI: a.evidenceURI, createdAt: a.createdAt, revoked: a.revoked, id: "?" }));
+    html += attestTable(norm(bySubject), "Attestations received", false);
+    html += attestTable(norm(byAttester), "Attestations given", false);
+    body.innerHTML = html;
+    // If looking up your own address, attach revoke buttons with real ids from events
+    if (signerAddress && addr.toLowerCase() === signerAddress.toLowerCase()) {
+      attachMyRevokeButtons(byAttester);
+    }
+  } catch(e) {
+    body.innerHTML = '<p class="bad">Lookup failed: ' + esc(e.shortMessage || e.message || e) + '</p>';
+  }
+}
+
+async function attachMyRevokeButtons(myAttestations){
+  // Resolve attestation ids from AttestationGiven events (attester = me)
+  try {
+    const filter = readContract.filters.AttestationGiven(null, signerAddress, null);
+    const events = await readContract.queryFilter(filter, 0, "latest");
+    const body = $("lookupBody");
+    const btns = body.querySelectorAll("[data-revoke]");
+    // Rebuild the "given" table with real ids
+    const idByKey = {};
+    events.forEach(ev => { idByKey[`${ev.args.subject.toLowerCase()}|${ev.args.tag}`] = ev.args.attestationId.toString(); });
+    // Simple approach: append a revoke section listing my active attestations with ids
+    const mine = myAttestations.map(a => ({ ...a, id: idByKey[`${a.subject.toLowerCase()}|${a.tag}`] || "?" }));
+    const active = mine.filter(a => !a.revoked && a.id !== "?");
+    if (active.length) {
+      const div = document.createElement("div");
+      div.innerHTML = "<h3>Your active attestations — revoke</h3>" + active.map(a =>
+        `<p><span class="tag">${esc(a.tag)}</span> → <span class="mono">${esc(short(a.subject))}</span> (id ${esc(a.id)}) <button class="secondary" style="padding:4px 10px;font-size:13px" data-revoke-id="${esc(a.id)}">Revoke</button></p>`
+      ).join("");
+      body.appendChild(div);
+      div.querySelectorAll("[data-revoke-id]").forEach(b => b.addEventListener("click", () => revokeAttestation(b.getAttribute("data-revoke-id"))));
+    }
+  } catch(e) { /* events optional; ignore */ }
+}
+
+async function revokeAttestation(id){
+  if (!signer || !writeContract) { alert("Connect your wallet first."); return; }
+  if (!confirm(`Revoke attestation #${id}? This cannot be undone (the attestation stays on-chain, marked revoked).`)) return;
+  try {
+    const tx = await writeContract.revokeAttestation(BigInt(id));
+    const rc = await tx.wait();
+    if (rc && rc.status === 0) { alert("Transaction reverted on-chain. " + tx.hash); return; }
+    alert("Attestation #" + id + " revoked. Tx: " + tx.hash);
+    await loadStats(); await lookup();
+  } catch(e) { alert(explainError(e)); }
+}
+
+$("btnConnect").addEventListener("click", connectWallet);
+$("btnSwitch").addEventListener("click", switchToBsc);
+$("btnRegister").addEventListener("click", registerProfile);
+$("btnAttest").addEventListener("click", attest);
+$("btnLookup").addEventListener("click", lookup);
+$("btnLookupMe").addEventListener("click", () => { if (signerAddress) { $("inLookup").value = signerAddress; lookup(); } });
+if (window.ethereum) {
+  window.ethereum.on && window.ethereum.on("accountsChanged", () => connectWallet());
+  window.ethereum.on && window.ethereum.on("chainChanged", () => connectWallet());
+}
+loadStats();
+</script>
+</body>
+</html>

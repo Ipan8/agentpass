@@ -1,0 +1,15 @@
+# Foundry build outputs (regenerable with `forge build`)
+/out/
+/cache/
+/broadcast/
+
+# Secrets / local env (never commit)
+/.env
+.env.*
+!.env.example
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
