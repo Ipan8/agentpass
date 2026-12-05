@@ -83,15 +83,15 @@ Opsi 2 tetap didokumentasikan di sini supaya Ivan bisa memilih dengan sadar — 
 | **26 Nov (Rab)** | **Ivan pilih konsep (Q1)** + spek kontrak + scaffold repo | Paralel dengan finalisasi HSK + Kiroween |
 | **27 Nov (Kam)** | Kontrak dev + forge tests (target ≥15 test: register, attest, gate non-holder, edge case) | — |
 | **28 Nov (Jum)** | Deploy **BSC testnet** + verifikasi | ⚠️ BENTROK: build agent+UI HSK 28–29 Nov — urutan: HSK pagi, Binance sore |
-| **29 Nov (Sab)** | Frontend + E2E testnet | ⚠️ **Tes live U4 dengan sun3o Ivan dari HP (Q3)** — penentu desain interaksi |
-| **30 Nov (Min)** | Perbaikan + docs + draf materi submit (nama, website, alamat kontrak, deskripsi penggunaan Agent ID) | — |
+| **29 Nov (Sab)** | **Deploy mainnet ✅** (kontrak `0x80B416…849b`, tx `0x8abc0c34…`, block 136,388,621) + registrasi profil **sun3o** dari holder wallet (22:29 WIB) | — |
+| **30 Nov (Min)** | **Frontend live** (agentpass-ipan12.vercel.app) + perbaikan + docs + draf materi submit | — |
 | **1–2 Des (Sen–Sel)** | Polish + persiapan outreach (draf thread X, daftar komunitas Agent ID) | — |
 | **3 Des (Rab)** | **SUBMIT HSK** — Binance jeda | — |
 | **4 Des (Kam)** | **SUBMIT Kiroween** — Binance jeda | — |
-| **5 Des (Jum)** | **Deploy mainnet** (butuh Q2) + verifikasi BscScan + frontend live | — |
+| **5 Des (Jum)** | **Verifikasi BscScan ✅ (21:16 WIB, optimizer OFF)** + **SUBMIT Binance ✅ (21:41 WIB)** + outreach Square + thread X @Garasi201 | — |
 | **6–7 Des (Sab–Min)** | **Outreach drive 30 holder** (post X Ivan + komunitas) + post Community Promotion (Q4) | — |
 | **8 Des (Sen)** | Cek akhir: hitung holder unik on-chain, verifikasi BscScan, cek frontend | ⚠️ BENTROK: OKX tutup 06:59 — Ivan putuskan prioritas (Q5) |
-| **9 Des (Rab)** | **SUBMIT Binance ≤12:00 WIB** (buffer 3 jam sebelum tutup 15:00 WIB) + verifikasi dua lapis | — |
+| **9 Des (Rab)** | Deadline submit 15:00 WIB — **sudah submit 5 Des 21:41**; pantau holder + jawab klarifikasi juri | — |
 | **10–20 Des** | Periode review; pantau; jawab jika juri minta klarifikasi | — |
 
 **Fallback jika 30 holder tidak tercapai sampai 8 Des:** tetap submit (biaya submit tidak ada; metrik Pioneer tetap menghitung interaksi yang ada — meski peluang Pioneer kecil). Laporkan ke Ivan apa adanya — jangan memalsukan interaksi (registrasi massal = diskualifikasi + reputasi hancur).
